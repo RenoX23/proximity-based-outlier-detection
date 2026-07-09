@@ -22,7 +22,7 @@ from pptx.util import Emu, Inches, Pt
 import make_figures
 
 # --- toggle: entrance animations (transitions are always on) ----------------
-ANIMATE = False
+ANIMATE = True
 
 # --------------------------------------------------------------------------- #
 # Palette (Warm Editorial)
@@ -442,8 +442,9 @@ def slide_table(prs, fig):
         ("Watch out", "One global cut-off is coarse", "A bit more to compute & tune"),
         ("Example", "k-NN distance · DB(ε, π)", "LOF · COF · LOCI · LoOP"),
     ]
-    tbl = s.shapes.add_table(len(rows), 3, Inches(MARGIN), Inches(2.05),
-                             Inches(CW), Inches(4.1)).table
+    gf = s.shapes.add_table(len(rows), 3, Inches(MARGIN), Inches(2.05),
+                            Inches(CW), Inches(4.1))
+    tbl = gf.table
     tbl.first_row = False
     tbl.horz_banding = False
     tbl.columns[0].width = Inches(2.3)
@@ -469,7 +470,7 @@ def slide_table(prs, fig):
             else:
                 cell.fill.solid(); cell.fill.fore_color.rgb = CARD
                 set_run(p.add_run(), text, 13, INK, BODY)
-    finish(s, 9, [])
+    finish(s, 9, [gf])
 
 
 def slide_remember(prs, fig):
