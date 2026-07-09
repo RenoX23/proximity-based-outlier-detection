@@ -1,9 +1,11 @@
 """Build the presentation deck: 'Proximity-Based Outlier Detection'.
 
-Warm Editorial theme (Georgia titles + Segoe UI body, terracotta/amber accents
-on cream). Generates a self-contained .pptx with custom warm-styled visuals,
-a native family-tree diagram, a comparison table, emoji cards, fade slide
-transitions and (when ANIMATE=True) fade-in entrance animations.
+Academic content deck (definitions, formulas, citations) in a warm, light
+editorial style (Georgia titles + Segoe UI body, terracotta/amber/green/brown
+on cream — red reserved exclusively for 'outlier' in the figures). Morph
+transitions between all slides; in-slide animated GIFs demonstrate each
+algorithm live; entrance (fade-in) animations reveal bullets progressively.
+Speaker notes are embedded on every slide.
 
 Run:  python build_deck.py
 """
@@ -21,26 +23,23 @@ from pptx.util import Emu, Inches, Pt
 
 import make_figures
 
-# --- toggle: entrance animations (transitions are always on) ----------------
 ANIMATE = True
 
 # --------------------------------------------------------------------------- #
-# Palette (Warm Editorial)
+# Palette — four clearly separated warm hues, plus red reserved for "outlier"
 # --------------------------------------------------------------------------- #
 CREAM = RGBColor(0xFD, 0xF7, 0xF0)
-INK = RGBColor(0x34, 0x30, 0x2C)
+INK = RGBColor(0x3A, 0x32, 0x2C)
 SUBTLE = RGBColor(0x8A, 0x7E, 0x73)
-TERRA = RGBColor(0xE0, 0x7A, 0x5F)
-TERRA_DK = RGBColor(0xC1, 0x53, 0x38)
-AMBER = RGBColor(0xE9, 0xB4, 0x4C)
-AMBER_DK = RGBColor(0xB9, 0x86, 0x2A)
-SAGE = RGBColor(0x55, 0x70, 0x55)
-RED = RGBColor(0xCE, 0x42, 0x4C)
-BROWN = RGBColor(0x6D, 0x4C, 0x3D)
+BROWN = RGBColor(0x5A, 0x3A, 0x2E)      # headings / structure
+TERRA = RGBColor(0xE0, 0x7A, 0x4F)      # primary accent (kicker, distance-based)
+AMBER = RGBColor(0xE3, 0xA1, 0x3A)      # secondary accent (density-based)
+GREEN_D = RGBColor(0x3F, 0x6B, 0x44)    # tertiary accent ("normal" cue)
+RED = RGBColor(0xC0, 0x39, 0x2B)        # reserved: outlier only (figures)
 CARD = RGBColor(0xFF, 0xFF, 0xFF)
 CARD2 = RGBColor(0xFB, 0xEE, 0xE2)
-LIGHT_AMBER = RGBColor(0xF7, 0xE7, 0xC8)
 LIGHT_TERRA = RGBColor(0xF7, 0xDD, 0xD2)
+LIGHT_AMBER = RGBColor(0xF7, 0xE7, 0xC8)
 LINE = RGBColor(0xCF, 0xC2, 0xB4)
 
 TITLE_FONT = "Georgia"
@@ -48,7 +47,7 @@ BODY = "Segoe UI"
 EMOJI = "Segoe UI Emoji"
 
 MARGIN = 0.9
-CW = 11.53  # content width
+CW = 11.53
 
 ASSETS = os.path.join(os.path.dirname(__file__), "assets")
 OUT = os.path.join(os.path.dirname(__file__),
@@ -107,12 +106,12 @@ def blank(prs):
     return s
 
 
-def header(slide, kicker, title):
-    _, tf = textbox(slide, MARGIN, 0.52, CW, 0.4)
-    set_run(tf.paragraphs[0].add_run(), kicker.upper(), 13, AMBER_DK, BODY, True)
-    _, tf2 = textbox(slide, MARGIN, 0.9, CW, 0.95)
-    set_run(tf2.paragraphs[0].add_run(), title, 33, TERRA_DK, TITLE_FONT, True)
-    rect(slide, MARGIN, 1.74, 0.85, 0.06, TERRA)
+def header(slide, kicker, title, title_size=30):
+    _, tf = textbox(slide, MARGIN, 0.5, CW, 0.4)
+    set_run(tf.paragraphs[0].add_run(), kicker.upper(), 13, TERRA, BODY, True)
+    _, tf2 = textbox(slide, MARGIN, 0.86, CW, 0.85)
+    set_run(tf2.paragraphs[0].add_run(), title, title_size, BROWN, TITLE_FONT, True)
+    rect(slide, MARGIN, 1.66, 0.85, 0.055, TERRA)
 
 
 def footer(slide, n):
@@ -125,17 +124,17 @@ def footer(slide, n):
     set_run(tf2.paragraphs[0].add_run(), f"{n:02d}", 10, SUBTLE)
 
 
-def bullets(slide, items, l, t, w, h, size=18, gap=12):
+def bullets(slide, items, l, t, w, h, size=16, gap=10):
     tb, tf = textbox(slide, l, t, w, h)
     for i, item in enumerate(items):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.space_after = Pt(gap)
-        p.line_spacing = 1.08
+        p.line_spacing = 1.05
         rm = p.add_run()
         set_run(rm, "●  ", size - 4, AMBER, BODY, True)
         if isinstance(item, tuple):
             head, desc = item
-            set_run(p.add_run(), head + " ", size, TERRA_DK, BODY, True)
+            set_run(p.add_run(), head + " ", size, TERRA, BODY, True)
             if desc:
                 set_run(p.add_run(), desc, size, INK, BODY)
         else:
@@ -143,11 +142,18 @@ def bullets(slide, items, l, t, w, h, size=18, gap=12):
     return tb
 
 
-def picture(slide, path, l, t, w, region_h=None):
+def picture(slide, path, l, t, w, region_h=None, region_t=None):
     p = slide.shapes.add_picture(path, Inches(l), Inches(t), width=Inches(w))
     if region_h is not None:
-        p.top = Emu(int(Inches(t) + (Inches(region_h) - p.height) / 2))
+        rt = region_t if region_t is not None else t
+        p.top = Emu(int(Inches(rt) + (Inches(region_h) - p.height) / 2))
     return p
+
+
+def picture_h(slide, path, l, t, w):
+    """Add a picture at width w, returning (shape, height_in_inches)."""
+    p = slide.shapes.add_picture(path, Inches(l), Inches(t), width=Inches(w))
+    return p, p.height / 914400.0
 
 
 def card(slide, l, t, w, h, emoji, head, body, accent):
@@ -164,14 +170,14 @@ def card(slide, l, t, w, h, emoji, head, body, accent):
     tf.vertical_anchor = MSO_ANCHOR.TOP
     tf.margin_left = tf.margin_right = Inches(0.16)
     tf.margin_top = Inches(0.16)
-    set_run(tf.paragraphs[0].add_run(), emoji, 28, INK, EMOJI)
+    set_run(tf.paragraphs[0].add_run(), emoji, 26, INK, EMOJI)
     p1 = tf.add_paragraph()
     p1.space_before = Pt(4)
-    set_run(p1.add_run(), head, 15, TERRA_DK, BODY, True)
+    set_run(p1.add_run(), head, 14.5, BROWN, BODY, True)
     p2 = tf.add_paragraph()
     p2.space_before = Pt(2)
     p2.line_spacing = 1.05
-    set_run(p2.add_run(), body, 12, INK, BODY)
+    set_run(p2.add_run(), body, 11.5, INK, BODY)
     return s
 
 
@@ -204,26 +210,68 @@ def connect(slide, x1, y1, x2, y2):
     return no_shadow(cn)
 
 
-def caption(slide, text, l, t, w, size=12, color=SUBTLE, align=PP_ALIGN.CENTER):
+def caption(slide, text, l, t, w, size=12, color=SUBTLE, align=PP_ALIGN.CENTER,
+           italic=True, bold=False):
     _, tf = textbox(slide, l, t, w, 0.4)
     tf.paragraphs[0].alignment = align
-    set_run(tf.paragraphs[0].add_run(), text, size, color, BODY, italic=True)
+    set_run(tf.paragraphs[0].add_run(), text, size, color, BODY, bold, italic)
+
+
+def quote_box(slide, l, t, w, h, quote, citation):
+    s = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(l), Inches(t),
+                               Inches(w), Inches(h))
+    s.adjustments[0] = 0.06
+    s.fill.solid()
+    s.fill.fore_color.rgb = CARD2
+    s.line.color.rgb = TERRA
+    s.line.width = Pt(1.25)
+    no_shadow(s)
+    tf = s.text_frame
+    tf.word_wrap = True
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    tf.margin_left = Inches(0.3)
+    tf.margin_right = Inches(0.3)
+    p = tf.paragraphs[0]
+    set_run(p.add_run(), quote, 17, BROWN, TITLE_FONT, False, True)
+    p2 = tf.add_paragraph()
+    p2.space_before = Pt(8)
+    set_run(p2.add_run(), "— " + citation, 13, SUBTLE, BODY, True, True)
+    return s
+
+
+def notes(slide, text):
+    slide.notes_slide.notes_text_frame.text = text
 
 
 # --------------------------------------------------------------------------- #
-# Animation + transition (OOXML injection)
+# Morph transition (verified against PowerPoint's own generated XML) +
+# fade-in entrance animations
 # --------------------------------------------------------------------------- #
 P_NS = "http://schemas.openxmlformats.org/presentationml/2006/main"
+MC_NS = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+P159_NS = "http://schemas.microsoft.com/office/powerpoint/2015/09/main"
+P14_NS = "http://schemas.microsoft.com/office/powerpoint/2010/main"
 
 
-def add_fade_transition(slide, speed="med"):
+def add_morph_transition(slide, dur_ms=1000, speed="slow"):
     sld = slide._element
-    for ex in sld.findall(qn("p:transition")):
-        sld.remove(ex)
-    tr = parse_xml(
-        f'<p:transition xmlns:p="{P_NS}" spd="{speed}"><p:fade/></p:transition>')
+    for tag in (qn("p:transition"), f"{{{MC_NS}}}AlternateContent"):
+        for ex in sld.findall(tag):
+            sld.remove(ex)
+    xml = (
+        f'<mc:AlternateContent xmlns:mc="{MC_NS}">'
+        f'<mc:Choice xmlns:p159="{P159_NS}" Requires="p159">'
+        f'<p:transition xmlns:p="{P_NS}" spd="{speed}" '
+        f'xmlns:p14="{P14_NS}" p14:dur="{dur_ms}">'
+        f'<p159:morph option="byObject"/></p:transition>'
+        f'</mc:Choice>'
+        f'<mc:Fallback><p:transition xmlns:p="{P_NS}" spd="{speed}">'
+        f'<p:fade/></p:transition></mc:Fallback>'
+        f'</mc:AlternateContent>'
+    )
+    node = parse_xml(xml)
     clr = sld.find(qn("p:clrMapOvr"))
-    (clr if clr is not None else sld.find(qn("p:cSld"))).addnext(tr)
+    (clr if clr is not None else sld.find(qn("p:cSld"))).addnext(node)
 
 
 def _click_par(spid, ids, grp):
@@ -274,11 +322,10 @@ def animate_fade_in(slide, shapes):
     sld.append(timing)
 
 
-def finish(slide, n, targets, transition=True):
+def finish(slide, n, targets):
     if n:
         footer(slide, n)
-    if transition:
-        add_fade_transition(slide)
+    add_morph_transition(slide)
     if ANIMATE:
         animate_fade_in(slide, targets)
 
@@ -288,165 +335,305 @@ def finish(slide, n, targets, transition=True):
 # --------------------------------------------------------------------------- #
 def slide_title(prs, fig):
     s = blank(prs)
-    oval(s, 9.7, -1.8, 4.2, LIGHT_AMBER)
-    oval(s, -1.6, 4.6, 3.6, LIGHT_TERRA)
-    _, tf = textbox(s, MARGIN, 1.5, CW, 0.4)
+    oval(s, 10.3, -1.9, 4.0, LIGHT_AMBER)
+    oval(s, -1.7, 5.4, 3.4, LIGHT_TERRA)
+    _, tf = textbox(s, MARGIN, 1.55, CW, 0.4)
     set_run(tf.paragraphs[0].add_run(),
-            "ADVANCED DATA MINING", 14, AMBER_DK, BODY, True)
-    _, tf2 = textbox(s, MARGIN, 1.95, CW, 1.7)
+            "ADVANCED DATA MINING", 14, TERRA, BODY, True)
+    _, tf2 = textbox(s, MARGIN, 2.0, CW, 1.6)
     set_run(tf2.paragraphs[0].add_run(),
-            "Proximity-Based\nOutlier Detection", 46, TERRA_DK, TITLE_FONT, True)
-    _, tf3 = textbox(s, MARGIN, 3.75, CW, 0.6)
+            "Proximity-Based Outlier Detection", 42, BROWN, TITLE_FONT, True)
+    _, tf3 = textbox(s, MARGIN, 3.35, CW, 0.6)
     set_run(tf3.paragraphs[0].add_run(),
-            "Finding the points that don't belong", 22, BROWN, BODY,
-            italic=True)
-    motif = picture(s, fig["title_motif"], MARGIN, 4.55, 8.5)
-    _, tf4 = textbox(s, MARGIN, 6.35, CW, 0.8)
+            "A Study of Distance-Based and Density-Based Approaches", 20,
+            INK, BODY, False, True)
+    rect(s, MARGIN, 4.15, 1.1, 0.05, TERRA)
+    _, tf4 = textbox(s, MARGIN, 6.15, CW, 0.9)
     set_run(tf4.paragraphs[0].add_run(), "Renold Stephen", 16, INK, BODY, True)
     p = tf4.add_paragraph()
     set_run(p.add_run(),
             "Advanced Data Mining  ·  Christ University", 13, SUBTLE, BODY)
-    finish(s, None, [motif])
+    add_morph_transition(s)
 
 
-def slide_what(prs, fig):
+def slide_intro(prs, fig):
     s = blank(prs)
-    header(s, "The basics", "What is an outlier?")
-    img = picture(s, fig["intro"], 7.05, 2.0, 5.3, region_h=4.6)
+    header(s, "1. Introduction", "Defining the Outlier")
+    q = quote_box(s, MARGIN, 2.0, CW, 1.15,
+                 "An outlier is an observation that deviates so much from "
+                 "other observations as to arouse suspicion that it was "
+                 "generated by a different mechanism.",
+                 "D. Hawkins, Identification of Outliers (1980)")
     bl = bullets(s, [
-        ("A point that doesn't fit the pattern —",
-         "as if it came from a different process."),
-        ("Everyday examples:",
-         "a fraud payment, a broken sensor, a 300 mph taxi ride."),
-        ("Rare by nature —", "usually a tiny slice of the data."),
-        ("The goal:", "flag them automatically, without labels."),
-    ], MARGIN, 2.1, 5.9, 4.4, size=18)
-    finish(s, 2, [img, bl])
+        ("Outliers form a small fraction of a dataset,",
+         "yet they often carry disproportionate significance — a single "
+         "fraudulent transaction or failing sensor reading can matter more "
+         "than thousands of ordinary ones."),
+        ("Outlier detection identifies such observations automatically,",
+         "typically without prior labels indicating which points are "
+         "anomalous — it is fundamentally an unsupervised learning task."),
+        ("Three broad categories are recognised:",
+         "global outliers (anomalous with respect to the whole dataset), "
+         "contextual outliers (anomalous only within a specific context), "
+         "and collective outliers (a group that is anomalous jointly)."),
+        ("This presentation addresses global, point-wise outliers,",
+         "identified through proximity — the relative closeness of points "
+         "in feature space."),
+    ], MARGIN, 3.35, CW, 3.6, size=15.5, gap=9)
+    notes(s, "Start from Hawkins' 1980 definition — an outlier looks like it "
+             "came from a different process. Outliers are rare but "
+             "high-impact: one fraud case, one failing sensor. Detection is "
+             "unsupervised — we usually do not have labels telling us which "
+             "points are anomalous ahead of time. Mention the three "
+             "textbook categories (global, contextual, collective) but note "
+             "we focus on global, point-wise outliers for the rest of the "
+             "talk, detected via proximity in feature space.")
+    finish(s, 2, [q, bl])
 
 
-def slide_why(prs, fig):
+def slide_motivation(prs, fig):
     s = blank(prs)
-    header(s, "Motivation", "Why hunt for outliers?")
+    header(s, "2. Motivation", "Applications of Outlier Detection")
     data = [
-        ("💳", "Fraud", "Unusual payments or transactions.", TERRA),
-        ("🛰️", "Faulty sensors", "GPS glitches, broken readings.", AMBER),
-        ("🛡️", "Cyber-security", "Intrusions differ from normal traffic.", SAGE),
-        ("🩺", "Health alerts", "Abnormal vitals, early warnings.", RED),
+        ("💳", "Fraud Detection",
+         "Credit-card and insurance fraud transactions deviate from an "
+         "individual's established spending pattern.", TERRA),
+        ("🛰️", "Sensor & Equipment Monitoring",
+         "Faulty sensors and failing machinery produce readings that drift "
+         "outside the normal operating envelope.", AMBER),
+        ("🛡️", "Network Intrusion Detection",
+         "Malicious network traffic is typically measurably different from "
+         "the bulk of legitimate connections.", GREEN_D),
+        ("🩺", "Clinical Diagnostics",
+         "Abnormal vital signs or laboratory values can serve as early "
+         "indicators of an underlying medical condition.", BROWN),
     ]
-    w, gap, t, h = 2.62, 0.35, 2.45, 2.55
+    w, gap, t, h = 2.62, 0.35, 2.15, 3.1
     cards = []
     for i, (e, hd, bd, ac) in enumerate(data):
         cards.append(card(s, MARGIN + i * (w + gap), t, w, h, e, hd, bd, ac))
-    _, tf = textbox(s, MARGIN, 5.4, CW, 0.6)
-    tf.paragraphs[0].alignment = PP_ALIGN.CENTER
-    set_run(tf.paragraphs[0].add_run(),
-            "…and cleaning messy data before any analysis begins.",
-            16, BROWN, BODY, italic=True)
+    caption(s,
+           "In each setting the anomaly is rare, unlabelled in advance, and "
+           "defined only by its deviation from the majority — precisely the "
+           "setting proximity-based methods address.",
+           MARGIN, 5.55, CW, 15, BROWN, italic=True)
+    notes(s, "Four representative application domains. Fraud detection: a "
+             "transaction that departs from a customer's normal pattern. "
+             "Sensor monitoring: equipment readings drifting from the normal "
+             "envelope — predictive maintenance. Network intrusion: attack "
+             "traffic differs statistically from legitimate traffic. "
+             "Clinical diagnostics: abnormal vitals as an early warning. "
+             "Common thread across all four: the anomaly is rare, we don't "
+             "have labels for it in advance, and it is defined purely by its "
+             "deviation from the majority — which is exactly what "
+             "proximity-based detection exploits.")
     finish(s, 3, cards)
 
 
-def slide_core(prs, fig):
+def slide_principle(prs, fig):
     s = blank(prs)
-    header(s, "The core idea", "You are known by the company you keep")
-    img = picture(s, fig["neighbours"], 7.0, 2.0, 5.4, region_h=4.6)
+    header(s, "3. Foundational Principle", "The Proximity Assumption")
+    img = picture(s, fig["neighbours"], 7.05, 2.05, 5.35, region_h=3.35)
+    fpic = picture(s, fig["f_euclid"], 7.05, 5.55, 5.35)
     bl = bullets(s, [
-        ("Proximity means closeness —", "how near a point is to the others."),
-        ("Normal points", "sit close to many neighbours."),
-        ("Outliers", "sit far away, with few near neighbours."),
-        ("Unsupervised:", "the geometry alone reveals them — no labels."),
-    ], MARGIN, 2.1, 5.85, 4.4, size=18)
-    finish(s, 4, [img, bl])
+        ("A single working assumption:",
+         "normal instances lie in dense neighbourhoods, while outliers lie "
+         "far from their nearest neighbours."),
+        ("Closeness is quantified by a distance metric;",
+         "the Euclidean distance (shown right) is the most common choice."),
+        ("Unlike statistical, model-based methods,",
+         "proximity-based methods assume no underlying probability "
+         "distribution — the geometry of the data alone is sufficient."),
+        ("This generality is powerful,",
+         "but results depend heavily on the choice of distance metric and "
+         "on proper feature scaling, discussed later in this talk."),
+    ], MARGIN, 2.1, 5.85, 4.2, size=15.5, gap=11)
+    notes(s, "The core assumption behind every method in this family: normal "
+             "points sit in dense neighbourhoods, outliers sit far from "
+             "their nearest neighbours. We need a distance metric to make "
+             "'close' and 'far' precise — Euclidean distance is the usual "
+             "default. Contrast with statistical methods: those need a "
+             "fitted probability distribution; proximity-based methods need "
+             "none, only the geometry of the points. Trade-off: this "
+             "generality is powerful, but it makes the method sensitive to "
+             "the choice of metric and to feature scaling, which we return "
+             "to near the end.")
+    finish(s, 4, [img, fpic, bl])
 
 
-def slide_family(prs, fig):
+def slide_taxonomy(prs, fig):
     s = blank(prs)
-    header(s, "The landscape", "Two ways to measure proximity")
-    # Row 1: root
-    box(s, 5.17, 2.0, 3.0, 0.7, "Outlier Detection", BROWN, CARD, 15)
-    # Row 2: four approaches
-    labels = ["Statistical", "Proximity-based", "Clustering", "Reconstruction"]
-    w2, gap2, y2 = 2.6, 0.376, 3.25
+    header(s, "4. Taxonomy", "Approaches to Outlier Detection")
+    box(s, 5.17, 1.95, 3.0, 0.66, "Outlier Detection", BROWN, CARD, 15)
+    labels = ["Statistical", "Proximity-Based", "Clustering", "Reconstruction"]
+    w2, gap2, y2 = 2.6, 0.376, 3.05
     xs = [MARGIN + i * (w2 + gap2) for i in range(4)]
+    boxes = []
     for i, lab in enumerate(labels):
-        connect(s, 6.67, 2.7, xs[i] + w2 / 2, y2)
-        if lab == "Proximity-based":
-            box(s, xs[i], y2, w2, 0.72, lab, TERRA, CARD, 14)
+        connect(s, 6.67, 2.61, xs[i] + w2 / 2, y2)
+        if lab == "Proximity-Based":
+            b = box(s, xs[i], y2, w2, 0.66, lab, TERRA, CARD, 14)
         else:
-            box(s, xs[i], y2, w2, 0.72, lab, CARD2, SUBTLE, 13)
+            b = box(s, xs[i], y2, w2, 0.66, lab, CARD2, SUBTLE, 13)
+        boxes.append(b)
     prox_cx = xs[1] + w2 / 2
-    # Row 3: two branches under Proximity-based
-    y3 = 4.75
+    y3 = 4.4
     dcx, ecx = prox_cx - 1.5, prox_cx + 1.5
-    connect(s, prox_cx, y2 + 0.72, dcx, y3)
-    connect(s, prox_cx, y2 + 0.72, ecx, y3)
-    b1 = box(s, dcx - 1.3, y3, 2.6, 0.72, "Distance-based", CARD, TERRA_DK, 14, TERRA)
-    b2 = box(s, ecx - 1.3, y3, 2.6, 0.72, "Density-based", CARD, AMBER_DK, 14, AMBER)
-    caption(s, "k-NN distance · DB(ε, π)", dcx - 1.5, y3 + 0.78, 3.0)
-    caption(s, "LOF (and its variants)", ecx - 1.5, y3 + 0.78, 3.0)
-    caption(s, "We focus on the two proximity branches — simple distance, and local density.",
-            MARGIN, 6.35, CW, 13, BROWN)
-    finish(s, 5, [b1, b2])
+    connect(s, prox_cx, y2 + 0.66, dcx, y3)
+    connect(s, prox_cx, y2 + 0.66, ecx, y3)
+    b1 = box(s, dcx - 1.3, y3, 2.6, 0.66, "Distance-Based", CARD, TERRA, 14, TERRA)
+    b2 = box(s, ecx - 1.3, y3, 2.6, 0.66, "Density-Based", CARD, AMBER, 14, AMBER)
+    caption(s, "k-distance · DB(ε, π)", dcx - 1.5, y3 + 0.7, 3.0, 12)
+    caption(s, "LOF and its variants", ecx - 1.5, y3 + 0.7, 3.0, 12)
+    bl = bullets(s, [
+        ("Statistical methods", "fit a probability model and flag "
+         "observations of low likelihood."),
+        ("Clustering-based methods", "flag points that do not belong to "
+         "any well-formed cluster."),
+        ("Reconstruction-based methods", "(e.g. PCA, autoencoders) flag "
+         "points poorly reconstructed from a learned low-dimensional "
+         "representation."),
+        ("Proximity-based methods — this talk's focus —",
+         "flag points using distance or density relative to their "
+         "neighbours."),
+    ], MARGIN, 5.55, CW, 1.5, size=12.5, gap=3)
+    notes(s, "Outlier detection methods are usually grouped into four "
+             "families. Statistical methods fit a probability model and "
+             "flag low-likelihood points — but need a distributional "
+             "assumption. Clustering-based methods run a clustering "
+             "algorithm and call unclustered points outliers. "
+             "Reconstruction-based methods, like PCA or autoencoders, flag "
+             "points that reconstruct poorly from a learned low-dimensional "
+             "model. Our focus, proximity-based methods, use only distance "
+             "or density relative to neighbours, and split further into "
+             "distance-based and density-based — the next two sections.")
+    finish(s, 5, boxes + [b1, b2, bl])
 
 
 def slide_distance(prs, fig):
     s = blank(prs)
-    header(s, "Approach 1 · Distance-based", "The lonely-point test")
-    img = picture(s, fig["knn"], 6.95, 2.0, 5.5, region_h=4.6)
+    header(s, "5. Distance-Based Methods", "k-Distance and DB(ε, π) Outliers",
+          title_size=27)
     bl = bullets(s, [
-        ("k-NN distance:", "how far is your k-th nearest neighbour? Far = odd."),
-        ("Radius test, DB(ε, π):", "too few neighbours within radius ε? Flag it."),
-        ("Then just rank everyone", "and take the most distant few."),
-        ("Simple, fast, intuitive —", "best when the crowd is evenly spread."),
-    ], MARGIN, 2.1, 5.8, 4.4, size=17)
-    finish(s, 6, [img, bl])
+        ("The k-distance of a point p", "is its distance to the k-th "
+         "nearest neighbour; a large k-distance indicates isolation from "
+         "the rest of the data."),
+        ("Knorr and Ng (1998) formalised this", "with the DB(ε, π) "
+         "definition: p is an outlier if at most a (1−π) fraction of "
+         "points lie within distance ε of it."),
+        ("In practice,", "points are ranked by k-distance (or the mean "
+         "distance to their k nearest neighbours), and the top-scoring "
+         "points are flagged."),
+        ("These methods need no distributional assumptions",
+         "and are simple to implement, but rely on a single global "
+         "threshold applied uniformly across the entire dataset."),
+    ], MARGIN, 2.05, 5.7, 4.5, size=14.5, gap=11)
+    f1, h1 = picture_h(s, fig["f_kdist"], 7.35, 2.0, 4.3)
+    f2, h2 = picture_h(s, fig["f_db"], 7.35, 2.0 + h1 + 0.1, 4.3)
+    gtop = 2.0 + h1 + 0.1 + h2 + 0.16
+    gpic, gh = picture_h(s, fig["knn"], 7.35, gtop, 4.3)
+    notes(s, "Two classic distance-based formulations. First, k-distance: "
+             "how far is a point from its k-th nearest neighbour — a large "
+             "value signals isolation. Second, Knorr and Ng's 1998 DB(ε,π) "
+             "definition: flag p if at most a (1−π) fraction of the dataset "
+             "lies within ε of it, i.e. p has too few close neighbours. In "
+             "practice we just rank all points by k-distance and take the "
+             "top few. Watch the animation: the radius grows until it "
+             "captures k=5 neighbours — the isolated point on the right "
+             "needs a far larger radius, exposing it as an outlier. The "
+             "catch: one global radius or k is applied everywhere, which is "
+             "the limitation we examine next.")
+    finish(s, 6, [bl, f1, f2, gpic])
 
 
-def slide_catch(prs, fig):
+def slide_limitation(prs, fig):
     s = blank(prs)
-    header(s, "The catch", "When 'far' isn't the whole story")
-    img = picture(s, fig["varying"], 6.95, 2.0, 5.5, region_h=4.6)
+    header(s, "6. Limitations", "The Problem of Varying Density")
     bl = bullets(s, [
-        ("Real data has dense and sparse regions.", ""),
-        ("A point can be close in distance,",
-         "yet clearly out of place beside a tight crowd."),
-        ("One global cut-off misses it —",
-         "and wrongly flags normal points in sparse areas."),
-        ("So we need a local view of density.", ""),
-    ], MARGIN, 2.1, 5.8, 4.4, size=17)
-    finish(s, 7, [img, bl])
+        ("Real datasets often contain regions of different density —",
+         "some clusters are tightly packed, others are naturally sparse."),
+        ("A single global threshold cannot serve both regions correctly:",
+         "a point moderately far from a dense cluster may still be closer, "
+         "in absolute terms, than the typical spacing inside a sparse "
+         "cluster."),
+        ("Consequently, global distance-based methods can simultaneously",
+         "miss genuine local outliers and misclassify normal points in "
+         "sparse regions as outliers."),
+        ("This motivates a shift",
+         "from an absolute distance measure to a relative, density-based "
+         "measure — the subject of the next section."),
+    ], MARGIN, 2.1, 5.8, 4.4, size=15.5, gap=13)
+    gpic, gh = picture_h(s, fig["limitation"], 7.0, 2.0, 5.55)
+    notes(s, "The key weakness of every distance-based method: real data has "
+             "regions of different density. Watch the animation — the same "
+             "radius ε is tested on two points. On a normal point sitting in "
+             "the naturally sparse cluster, that radius captures very few "
+             "neighbours, so the method wrongly flags it. On the true local "
+             "outlier sitting just outside the dense cluster, that same "
+             "radius captures many neighbours from the dense cluster, so the "
+             "method misses it entirely. One global threshold simply cannot "
+             "serve regions of different density — we need a *relative*, "
+             "density-based measure instead.")
+    finish(s, 7, [bl, gpic])
 
 
 def slide_lof(prs, fig):
     s = blank(prs)
-    header(s, "Approach 2 · Density-based", "LOF: compare your crowd to theirs")
-    img = picture(s, fig["lof"], 6.95, 2.0, 5.5, region_h=4.6)
-    bl = bullets(s, [
-        ("Local Outlier Factor (LOF)",
-         "asks: is my area emptier than my neighbours'?"),
-        ("LOF ≈ 1", "you fit right in — normal."),
-        ("LOF ≫ 1", "far emptier than your neighbours — a local outlier."),
-        ("Its superpower:", "catching outliers hiding next to dense clusters."),
-    ], MARGIN, 2.1, 5.8, 4.4, size=17)
-    finish(s, 8, [img, bl])
+    header(s, "7. Density-Based Methods", "The Local Outlier Factor (LOF)",
+          title_size=27)
+    f1, h1 = picture_h(s, fig["f_reach"], MARGIN, 1.98, 5.3)
+    f2, h2 = picture_h(s, fig["f_lrd"], MARGIN, 1.98 + h1 + 0.06, 5.3)
+    f3, h3 = picture_h(s, fig["f_lof"], MARGIN, 1.98 + h1 + h2 + 0.12, 5.3)
+    gpic, gh = picture_h(s, fig["lof"], 6.95, 1.98, 5.3)
+    citation = caption(s, "Breunig, Kriegel, Ng & Sander, 2000",
+                       6.95, 1.98 + gh + 0.06, 5.3, 11, SUBTLE,
+                       align=PP_ALIGN.RIGHT)
+    rect(s, MARGIN, 6.32, CW, 0.012, LINE)
+    interp = caption(
+        s, "LOF ≈ 1  →  density comparable to neighbours (normal).      "
+           "LOF ≫ 1  →  markedly sparser than neighbours (local outlier).",
+        MARGIN, 6.45, CW, 13, BROWN, align=PP_ALIGN.CENTER,
+        italic=True, bold=True)
+    notes(s, "Breunig et al. (2000) proposed LOF to fix the varying-density "
+             "problem, by comparing local density rather than using an "
+             "absolute threshold. Reachability distance smooths out small "
+             "fluctuations within a neighbourhood. Local reachability "
+             "density, lrd, is the inverse of the average reachability "
+             "distance to a point's neighbours — a local density estimate. "
+             "LOF itself is the average ratio of a point's neighbours' "
+             "density to its own density. Interpretation: LOF close to 1 "
+             "means the point fits its neighbourhood; LOF much greater than "
+             "1 means the point's neighbourhood is far emptier than its "
+             "neighbours' neighbourhoods — a local outlier. Watch the "
+             "animation: the starred point scores LOF ≫ 1 next to the dense "
+             "cluster, while an equally-sparse point deep in the sparse "
+             "cluster scores LOF ≈ 1 — correctly judged relative to its own "
+             "surroundings.")
+    finish(s, 8, [f1, f2, f3, interp, gpic, citation])
 
 
-def slide_table(prs, fig):
+def slide_comparison(prs, fig):
     s = blank(prs)
-    header(s, "At a glance", "Distance vs Density")
+    header(s, "8. Comparative Analysis",
+          "Distance-Based versus Density-Based Methods", title_size=27)
     rows = [
-        ("", "Distance-based", "Density-based"),
-        ("In one line", "How far are my nearest neighbours?",
-         "Is my area emptier than my neighbours'?"),
-        ("Best when", "Density is fairly even", "Density varies across the data"),
-        ("Superpower", "Simple, fast, intuitive", "Finds local outliers others miss"),
-        ("Watch out", "One global cut-off is coarse", "A bit more to compute & tune"),
-        ("Example", "k-NN distance · DB(ε, π)", "LOF · COF · LOCI · LoOP"),
+        ("Criterion", "Distance-Based", "Density-Based"),
+        ("Formal basis", "k-distance  ·  DB(ε, π)", "Local Outlier Factor (LOF)"),
+        ("Underlying measure", "Absolute distance to neighbours",
+         "Relative density compared to neighbours"),
+        ("Assumption", "Roughly uniform density across the data",
+         "Density may vary across regions"),
+        ("Strength", "Simple and computationally light",
+         "Detects local outliers global methods miss"),
+        ("Weakness", "Coarse under varying density",
+         "Additional computation; less intuitive to explain"),
+        ("Representative methods", "k-NN outlier detection · Knorr & Ng (1998)",
+         "LOF (Breunig et al., 2000) · COF · LOCI · LoOP"),
     ]
-    gf = s.shapes.add_table(len(rows), 3, Inches(MARGIN), Inches(2.05),
-                            Inches(CW), Inches(4.1))
+    gf = s.shapes.add_table(len(rows), 3, Inches(MARGIN), Inches(2.0),
+                            Inches(CW), Inches(4.35))
     tbl = gf.table
     tbl.first_row = False
-    tbl.horz_banding = False
     tbl.columns[0].width = Inches(2.3)
     tbl.columns[1].width = Inches(4.615)
     tbl.columns[2].width = Inches(4.615)
@@ -454,65 +641,105 @@ def slide_table(prs, fig):
         for c, text in enumerate((c0, c1, c2)):
             cell = tbl.cell(r, c)
             cell.margin_left = cell.margin_right = Inches(0.14)
-            cell.margin_top = cell.margin_bottom = Inches(0.07)
+            cell.margin_top = cell.margin_bottom = Inches(0.06)
             cell.vertical_anchor = MSO_ANCHOR.MIDDLE
             p = cell.text_frame.paragraphs[0]
             cell.text_frame.word_wrap = True
             if r == 0 and c == 1:
                 cell.fill.solid(); cell.fill.fore_color.rgb = TERRA
-                set_run(p.add_run(), text, 15, CARD, BODY, True)
+                set_run(p.add_run(), text, 14.5, CARD, BODY, True)
             elif r == 0 and c == 2:
                 cell.fill.solid(); cell.fill.fore_color.rgb = AMBER
-                set_run(p.add_run(), text, 15, INK, BODY, True)
+                set_run(p.add_run(), text, 14.5, CARD, BODY, True)
             elif c == 0:
                 cell.fill.solid(); cell.fill.fore_color.rgb = CARD2
-                set_run(p.add_run(), text, 13, TERRA_DK, BODY, True)
+                set_run(p.add_run(), text, 12.5, BROWN, BODY, True)
             else:
                 cell.fill.solid(); cell.fill.fore_color.rgb = CARD
-                set_run(p.add_run(), text, 13, INK, BODY)
+                set_run(p.add_run(), text, 12.5, INK, BODY)
+    notes(s, "A side-by-side summary. Both formal bases were introduced "
+             "earlier. The key structural difference: distance-based uses an "
+             "absolute distance to neighbours, assuming roughly uniform "
+             "density; density-based uses a relative comparison, allowing "
+             "for varying density. Distance-based is simpler and cheaper; "
+             "density-based is more expensive but strictly more general. In "
+             "practice: start with distance-based if you can assume fairly "
+             "uniform density, move to LOF (or a variant) when you suspect "
+             "regions of different density.")
     finish(s, 9, [gf])
 
 
-def slide_remember(prs, fig):
+def slide_practical(prs, fig):
     s = blank(prs)
-    header(s, "Good to know", "Four things to remember")
+    header(s, "9. Practical Considerations",
+          "Parameter Selection and Computational Complexity", title_size=25)
     data = [
-        ("📏", "Scale features", "Big-number features hijack distance otherwise.", TERRA),
-        ("🎚️", "Pick k with care", "Small k = jumpy; large k = over-smoothed.", AMBER),
-        ("🏷️", "No labels needed", "Unsupervised — great when fraud is unknown.", SAGE),
-        ("🌌", "Mind dimensions", "In many dimensions, distances blur together.", RED),
+        ("📏", "Feature Scaling",
+         "Standardise features first — otherwise features on larger "
+         "numeric scales dominate the distance computation.", TERRA),
+        ("🎚️", "Choice of k",
+         "Small k gives a noisy, highly local estimate; large k smooths "
+         "the estimate but may dilute small outlier clusters.", AMBER),
+        ("📐", "Dimensionality",
+         "In high dimensions, distances between points tend to converge "
+         "(Beyer et al., 1999), weakening discriminative power.", GREEN_D),
+        ("⚙️", "Computational Complexity",
+         "Naive pairwise search costs O(n²); k-d trees, ball trees, or "
+         "approximate nearest-neighbour search scale to large n.", BROWN),
     ]
-    w, gap, t, h = 2.62, 0.35, 2.6, 2.7
+    w, gap, t, h = 2.62, 0.35, 2.15, 3.5
     cards = []
     for i, (e, hd, bd, ac) in enumerate(data):
         cards.append(card(s, MARGIN + i * (w + gap), t, w, h, e, hd, bd, ac))
+    notes(s, "Four practical issues that determine whether these methods "
+             "work well in a real deployment. First, feature scaling: always "
+             "standardise, since raw distance is dominated by whichever "
+             "feature has the largest numeric range. Second, choice of k: a "
+             "small-k versus large-k trade-off between sensitivity and "
+             "stability. Third, dimensionality: in high dimensions, "
+             "pairwise distances tend to converge toward each other — the "
+             "curse of dimensionality — so nearest-neighbour notions become "
+             "less meaningful; feature selection or subspace methods help. "
+             "Fourth, complexity: naive computation is O(n²), so real "
+             "systems use spatial indexes or approximate search to scale.")
     finish(s, 10, cards)
 
 
-def slide_takeaways(prs, fig):
+def slide_conclusion(prs, fig):
     s = blank(prs)
-    oval(s, 10.0, 4.4, 4.0, LIGHT_AMBER)
-    header(s, "In a nutshell", "Key takeaways")
+    header(s, "10. Conclusion", "Summary and Key Takeaways")
     bl = bullets(s, [
-        ("Outliers don't belong —", "far from neighbours, or in empty regions."),
-        ("Proximity is unsupervised —", "no labelled examples required."),
-        ("Distance-based is simple & global —", "great when density is even."),
-        ("Density-based (LOF) is local —",
-         "it catches outliers hiding near dense clusters."),
-        ("Remember:", "scale features, choose k, watch high dimensions."),
-    ], MARGIN, 2.1, 8.4, 3.8, size=18)
-    closing = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(MARGIN),
-                                 Inches(5.75), Inches(CW), Inches(1.05))
-    closing.adjustments[0] = 0.16
-    closing.fill.solid(); closing.fill.fore_color.rgb = TERRA
-    closing.line.fill.background(); no_shadow(closing)
-    ctf = closing.text_frame
-    ctf.vertical_anchor = MSO_ANCHOR.MIDDLE
-    ctf.paragraphs[0].alignment = PP_ALIGN.CENTER
-    set_run(ctf.paragraphs[0].add_run(),
-            "Find the point that doesn't belong.    ", 20, CARD, TITLE_FONT, True)
-    set_run(ctf.paragraphs[0].add_run(), "Thank you · Questions?", 18, CARD2, BODY)
-    finish(s, 11, [bl, closing])
+        ("An outlier", "is a data point that deviates substantially from "
+         "the majority of observations, typically identified without "
+         "labelled examples."),
+        ("Proximity-based methods", "operationalise this directly through "
+         "distance or density in feature space — broadly applicable and "
+         "largely assumption-free."),
+        ("Distance-based methods —", "k-distance and DB(ε, π) — are simple "
+         "and effective when density is roughly uniform across the dataset."),
+        ("Density-based methods, principally LOF,", "generalise this idea "
+         "to varying density by comparing local density to neighbouring "
+         "local density."),
+        ("Effective use in practice", "requires attention to feature "
+         "scaling, the choice of k, and the dimensionality of the data."),
+    ], MARGIN, 2.05, CW, 3.9, size=15.5, gap=10)
+    rect(s, MARGIN, 6.15, CW, 0.014, LINE)
+    caption(s,
+           "Hawkins (1980)  ·  Knorr & Ng (1998)  ·  Breunig, Kriegel, Ng & "
+           "Sander (2000)  ·  Ramaswamy, Rastogi & Shim (2000)  ·  "
+           "Aggarwal, Outlier Analysis (2017)",
+           MARGIN, 6.28, CW, 11, SUBTLE, align=PP_ALIGN.LEFT, italic=True)
+    notes(s, "To summarise: an outlier deviates substantially from the "
+             "majority, and we usually must find it without labels. "
+             "Proximity-based methods do this directly through distance or "
+             "density, making them broadly applicable with minimal "
+             "assumptions. Distance-based methods are simple and effective "
+             "under roughly uniform density; LOF and its density-based "
+             "relatives generalise this to varying density. Getting good "
+             "results in practice depends on scaling features properly, "
+             "choosing k sensibly, and being mindful of dimensionality. "
+             "Thank you — happy to take questions.")
+    finish(s, 11, [bl])
 
 
 # --------------------------------------------------------------------------- #
@@ -521,9 +748,9 @@ def build():
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
-    for builder in [slide_title, slide_what, slide_why, slide_core,
-                    slide_family, slide_distance, slide_catch, slide_lof,
-                    slide_table, slide_remember, slide_takeaways]:
+    for builder in [slide_title, slide_intro, slide_motivation, slide_principle,
+                    slide_taxonomy, slide_distance, slide_limitation, slide_lof,
+                    slide_comparison, slide_practical, slide_conclusion]:
         builder(prs, fig)
     prs.save(OUT)
     print(f"Saved {OUT}  ({len(prs.slides)} slides, ANIMATE={ANIMATE})")
