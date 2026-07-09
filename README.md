@@ -45,14 +45,38 @@ varying-density dataset — the pedagogical centrepiece of the presentation.
 
 ## 2. What the app does
 
-Four tabs:
+Four tabs, plus a sidebar to pick the data source, detection method, `k`,
+contamination, and features used — every screenshot below is a live result,
+not a mock-up.
 
-1. **🗺️ Map** — every trip on an interactive map; anomalous trips light up in red.
-2. **📊 Analysis** — fare-vs-distance scatter coloured by outlier score, score
-   distribution, and a ranked table of the most suspicious trips *with reasons*.
-3. **🎯 Evaluation** — because anomalies are labelled, we show precision / recall /
-   F1 and a confusion matrix: **proof the detector actually works**.
-4. **🧠 Why LOF?** — local vs global outliers on a varying-density toy dataset.
+### 🗺️ Map
+Every trip plotted on an interactive map; flagged trips light up in red, with
+an arc from pickup to dropoff — watch GPS-glitch trips visibly shoot outside
+the city.
+
+![Map tab — flagged trips light up in red, GPS glitches arc outside the city](screenshots/01-map.png)
+
+### 📊 Analysis
+A fare-vs-distance scatter coloured by outlier score, the score distribution
+against the flagging threshold, and a ranked table of the most suspicious
+trips — each with the single feature that most explains why it was flagged.
+
+![Analysis tab — feature scatter and outlier-score distribution](screenshots/02-analysis-scores.png)
+![Analysis tab — ranked table of the most suspicious trips with the top explaining factor](screenshots/03-analysis-table.png)
+
+### 🎯 Evaluation
+Because the sample dataset carries ground-truth labels, precision / recall /
+F1 / ROC-AUC, a confusion matrix, and recall broken down by anomaly type —
+**proof the detector actually works**, not just an assertion.
+
+![Evaluation tab — precision, recall, F1, ROC-AUC, confusion matrix, and recall by anomaly type](screenshots/04-evaluation.png)
+
+### 🧠 Why LOF?
+Local vs. global outliers on a varying-density toy dataset — the pedagogical
+centrepiece. k-NN distance buries the local outlier at rank #27; LOF ranks it
+#2, near the very top.
+
+![Why LOF tab — k-NN distance buries the local outlier while LOF ranks it near the top](screenshots/05-why-lof.png)
 
 Interactive controls: choose the method, the neighbourhood size `k`, and the
 contamination level, and watch the flagged trips change in real time.
@@ -88,8 +112,13 @@ src/taxi_anomaly/
     evaluation.py       precision / recall / F1 vs ground truth
 app.py                  Streamlit dashboard
 data/nyc_taxi_sample.csv
+screenshots/            dashboard screenshots (used in this README)
 tests/                  smoke tests
-presentation/           30-minute PPT outline + speaker notes
+presentation/
+    Proximity-Based-Outlier-Detection.pptx   topic slide deck (~15-20 min)
+    build_deck.py        generates the .pptx (content, layout, theme)
+    make_figures.py      generates the deck's figures and animated GIFs
+    outline.md           slide-by-slide speaker notes and demo script
 ```
 
 ---
